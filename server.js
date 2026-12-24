@@ -1,3 +1,5 @@
+import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
 import express from "express";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
@@ -8,11 +10,23 @@ const port=process.env.PORT||10000;
 const ERP_BASE=String(process.env.ERP_BASE_URL||"https://treinta-gestion-integral-sn9h.onrender.com").replace(/\/$/,"");
 app.disable("x-powered-by");
 app.use(express.json({limit:"8mb"}));
+const shellFile=path.join(root,"dist","index.html");
+const androidEntry="/android/"+createHash("sha256").update(readFileSync(shellFile)).digest("hex").slice(0,16);
 function sendShell(req,res){
  res.set("Cache-Control","private, no-store, max-age=0");
- res.sendFile(path.join(root,"dist","index.html"),{cacheControl:false,lastModified:false});
+ if(req.path==="/"||req.path==="/index.html"){
+  res.vary("User-Agent");
+  res.vary("X-Requested-With");
+  const ua=req.get("User-Agent")||"";
+  const isApp=req.get("X-Requested-With")==="com.treinta.asistencia"||(/Android/i.test(ua)&&/\bwv\b/i.test(ua));
+  if(isApp){
+   const query=req.originalUrl.indexOf("?");
+   return res.redirect(302,androidEntry+(query<0?"":req.originalUrl.slice(query)));
+  }
+ }
+ return res.sendFile(shellFile,{cacheControl:false,lastModified:false});
 }
-app.get(["/","/index.html","/cobertura"],sendShell);
+app.get(["/","/index.html","/cobertura","/android/:version"],sendShell);
 app.use(express.static(path.join(root,"dist"),{index:false, maxAge:"1h"}));
 
 const cookieName="treinta_erp_session";
