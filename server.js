@@ -57,7 +57,8 @@ function parseCookies(raw=""){return Object.fromEntries(raw.split(";").map(x=>x.
 
 app.all("/api/erp/*",async(req,res)=>{
  const target="/api/"+req.params[0];
- const allowed=readRoutes.has(target)||(target==="/api/mobile/marks"&&["GET","POST"].includes(req.method))||(target==="/api/mobile/admin/links"&&req.method==="GET")||(target.startsWith("/api/mobile/admin/links/")&&Number.isInteger(Number(target.split("/").pop()))&&req.method==="PUT");
+ const photo=req.method==="GET"&&/^\/api\/mobile\/coverage\/photos\/[1-9]\d{0,17}$/.test(target);
+ const allowed=photo||readRoutes.has(target)||(target==="/api/mobile/marks"&&["GET","POST"].includes(req.method))||(target==="/api/mobile/admin/links"&&req.method==="GET")||(target.startsWith("/api/mobile/admin/links/")&&Number.isInteger(Number(target.split("/").pop()))&&req.method==="PUT");
  if(!allowed)return res.status(404).json({error:"Ruta no disponible desde la app móvil."});
  const token=parseCookies(req.headers.cookie)[cookieName];
  if(!token)return res.status(401).json({error:"Inicia sesión nuevamente."});
@@ -65,6 +66,13 @@ app.all("/api/erp/*",async(req,res)=>{
   const url=new URL(ERP_BASE+target);
   for(const [k,v] of Object.entries(req.query))if(typeof v==="string")url.searchParams.set(k,v);
   const upstream=await fetch(url,{method:req.method,headers:{Authorization:"Bearer "+token,Accept:"application/json",...(req.method!=="GET"?{"Content-Type":"application/json"}:{})},...(req.method!=="GET"?{body:JSON.stringify(req.body||{})}:{}),signal:AbortSignal.timeout(25000)});
+  if(photo){
+   res.set({"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Cross-Origin-Resource-Policy":"same-origin"});
+   if(!upstream.ok)return res.sendStatus(upstream.status);
+   const mime=upstream.headers.get("content-type")?.split(";")[0];
+   if(!["image/jpeg","image/png","image/webp"].includes(mime))return res.sendStatus(502);
+   return res.type(mime).send(Buffer.from(await upstream.arrayBuffer()));
+  }
   const body=await upstream.text();
   res.status(upstream.status).set("Cache-Control","private, no-store").type(upstream.headers.get("content-type")||"application/json").send(body);
  }catch(e){console.error("erp-proxy",target,e.message);res.status(502).json({error:"No se pudo consultar TREINTA."});}
