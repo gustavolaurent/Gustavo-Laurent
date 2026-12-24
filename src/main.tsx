@@ -21,7 +21,7 @@ function App(){
  const roleName=(r:string)=>({ADMIN:'Administrador',MANAGER:'Gerencia',SUPERVISOR:'Supervisor',HR:'RRHH',CLARO:'Claro',STORE:'Tienda',ADVISOR:'Asesor'} as Record<string,string>)[r]||r;
  async function loadSession(){try{const s=await api('/api/auth/session');setUser(s.user);if(s.user.role==='ADMIN'||s.user.role==='MANAGER'||s.user.role==='SUPERVISOR')await loadPermissions();await loadMobileProfile();}catch{setUser(null);}}
  async function loadPermissions(){try{const p=await api('/api/erp/attendance-permissions');setPermission(p);}catch(e:any){setPermission(null);setError(e.message);}}
- async function login(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');try{const s=await api('/api/auth/login',{method:'POST',body:JSON.stringify({dni,password})});setUser(s.user);setPassword('');if(['ADMIN','MANAGER','SUPERVISOR'].includes(s.user.role))await loadPermissions();await loadMobileProfile();setTab('inicio');}catch(e:any){setError(e.message);}finally{setBusy(false);}}
+ async function login(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');try{const s=await api('/api/auth/login',{method:'POST',body:JSON.stringify({dni,password})});setUser(s.user);setPassword('');if(['ADMIN','MANAGER','SUPERVISOR'].includes(s.user.role))await loadPermissions();await loadMobileProfile();}catch(e:any){setError(e.message);}finally{setBusy(false);}}
  async function loadMobileProfile(){try{const p=await api('/api/erp/mobile/me');setMobileProfile(p);setMobileMarks(p.marks||[]);}catch{setMobileProfile(null);}}
  async function loadMobileMarks(){try{const m=await api('/api/erp/mobile/marks');setMobileMarks(m);}catch(e:any){setError(e.message);}}
  async function loadAdminLinks(){setBusy(true);setError('');try{const [l,e]=await Promise.all([api('/api/erp/mobile/admin/links'),api('/api/erp/attendance-employees')]);setLinks(l);setLinkEmployees(e);setSelectedEmployee(Object.fromEntries(l.filter((x:any)=>x.employee_id).map((x:any)=>[x.user_id,String(x.employee_id)])));}catch(e:any){setError(e.message);}finally{setBusy(false);}}
@@ -31,6 +31,12 @@ function App(){
  async function loadCoverage(){setBusy(true);setError('');try{const c=await api('/api/erp/mobile/coverage?cutoff='+encodeURIComponent(coverageCutoff));setCoverage(c);setUpdated(new Date().toLocaleString('es-PE'));}catch(e:any){setError(e.message);}finally{setBusy(false);}}
  async function loadAttendance(){setBusy(true);setError('');try{const [a,e]=await Promise.all([api('/api/erp/attendance'),api('/api/erp/attendance-employees')]);setAttendance(a);setEmployees(e);setUpdated(new Date().toLocaleString('es-PE'));}catch(e:any){setError(e.message);}finally{setBusy(false);}}
  useEffect(()=>{loadSession()},[]);
+ useEffect(()=>{
+  if(!canSee || window.location.pathname!=='/cobertura')return;
+  window.history.replaceState(window.history.state,'','/');
+  setTab('cobertura');
+  void loadCoverage();
+ },[canSee]);
  useEffect(()=>{if(user&&tab==='historial'&&!attendance)loadAttendance()},[user,tab]);
  const rows=attendance?.datos?.MARCACIONES||[],headers=rows[0]||[],data=rows.slice(1);
  if(!user)return <main className="login"><div className="brand">T<span>·</span></div><p className="eyebrow">TREINTA S.A.C.</p><h1>Asistencia móvil</h1><p className="muted">Ingresa con tu DNI y la misma contraseña del ERP TREINTA.</p><div className="privacy"><Lock size={18}/><span>Autenticación validada por el ERP. La sesión se conserva en una cookie segura; la app no guarda tu contraseña.</span></div><form onSubmit={login}><label>DNI</label><input inputMode="numeric" autoComplete="off" maxLength={8} pattern="[0-9]{8}" value={dni} onChange={e=>setDni(e.target.value.replace(/\D/g,'').slice(0,8))} required/><label>Contraseña</label><input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/>{error&&<div className="notice error">{error}</div>}<button className="submit" disabled={busy}>{busy?'Validando…':'Ingresar'}</button></form><small>Acceso y permisos se consultan en el ERP. El ERP TREINTA es el sistema oficial de asistencia.</small></main>;
