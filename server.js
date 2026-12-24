@@ -8,6 +8,11 @@ const port=process.env.PORT||10000;
 const ERP_BASE=String(process.env.ERP_BASE_URL||"https://treinta-gestion-integral-sn9h.onrender.com").replace(/\/$/,"");
 app.disable("x-powered-by");
 app.use(express.json({limit:"8mb"}));
+function sendShell(req,res){
+ res.set("Cache-Control","private, no-store, max-age=0");
+ res.sendFile(path.join(root,"dist","index.html"),{cacheControl:false,lastModified:false});
+}
+app.get(["/","/index.html","/cobertura"],sendShell);
 app.use(express.static(path.join(root,"dist"),{index:false, maxAge:"1h"}));
 
 const cookieName="treinta_erp_session";
@@ -78,5 +83,5 @@ app.all("/api/erp/*",async(req,res)=>{
  }catch(e){console.error("erp-proxy",target,e.message);res.status(502).json({error:"No se pudo consultar TREINTA."});}
 });
 
-app.get("*",(req,res)=>res.sendFile(path.join(root,"dist","index.html")));
+app.get("*",sendShell);
 app.listen(port,"0.0.0.0",()=>console.log("TREINTA Asistencia móvil escuchando en "+port));
